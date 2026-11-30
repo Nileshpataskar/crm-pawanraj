@@ -210,6 +210,8 @@ export interface Dashboard {
     open_quotes: number;
     open_quotes_value: number;
     open_quotes_no_amount: number; // awaiting PO, quoted amount not filled in
+    quotes_work_open: number; // work status not completed (blank counts too): "Open quotations"
+    quotes_work_completed: number;
     won_quotes: number;
     won_quotes_value: number;
   };

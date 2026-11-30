@@ -80,19 +80,17 @@
           <div class="mt-1 text-xs text-ink-3">{{ d.attention.unpaid_invoices.length }} invoices not yet paid</div>
         </div>
       </div>
-      <div class="card p-5 flex items-start gap-4">
+      <!-- Open = work status not completed (the client's definition), shown as a count. -->
+      <a class="card p-5 flex items-start gap-4 hover:shadow-md transition"
+         [routerLink]="['/quotations', selectedFirm() ?? firms.active()[0]?.id]" [queryParams]="{ status: 'not_completed' }"
+         title="Quotations whose work status isn't Completed">
         <span class="icon-tile violet"><span class="icon">request_quote</span></span>
         <div class="min-w-0">
-          <div class="text-[22px] font-bold tabular-nums tracking-tight leading-tight">{{ d.kpis.open_quotes_value | inr: 'whole' }}</div>
+          <div class="text-[22px] font-bold tabular-nums tracking-tight leading-tight">{{ d.kpis.quotes_work_open }}</div>
           <div class="text-ink-2 font-medium">Open quotations</div>
-          <div class="mt-1 text-xs text-ink-3">{{ d.kpis.open_quotes }} awaiting PO · {{ d.kpis.won_quotes }} won</div>
-          @if (d.kpis.open_quotes_no_amount) {
-            <div class="mt-1 text-xs text-warning-ink">
-              {{ d.kpis.open_quotes_no_amount }} without a quoted amount, so not counted.
-            </div>
-          }
+          <div class="mt-1 text-xs text-ink-3">{{ d.kpis.quotes_work_completed }} completed · {{ d.kpis.open_quotes }} awaiting PO</div>
         </div>
-      </div>
+      </a>
     </div>
 
     <!-- Payments by firm, split by vendor code -->

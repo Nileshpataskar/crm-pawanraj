@@ -702,3 +702,10 @@ def test_open_quotation_without_amount_is_reported(client):
     client.post("/api/quotations", json={"firm_id": FIRM_2, "work_title": "Panel AC", "total_amount": 5000})
     k = client.get(f"/api/dashboard?firm={FIRM_2}").json()["kpis"]
     assert (k["open_quotes"], k["open_quotes_value"], k["open_quotes_no_amount"]) == (2, 5000, 1)
+
+
+def test_open_quotations_means_work_not_completed(client):
+    for title, done, po in (("A", False, None), ("B", None, "4601"), ("C", True, "4602")):
+        client.post("/api/quotations", json={"firm_id": FIRM_2, "work_title": title, "work_completed": done, "po_number": po})
+    k = client.get(f"/api/dashboard?firm={FIRM_2}").json()["kpis"]
+    assert (k["quotes_work_open"], k["quotes_work_completed"]) == (2, 1)  # blank status counts as not completed

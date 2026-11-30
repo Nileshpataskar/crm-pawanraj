@@ -105,6 +105,14 @@ def build_dashboard(session: Session, firm_id: int | None = None) -> dict:
                func.sum(case((Quotation.total_amount.is_(None) | (Quotation.total_amount == 0), 1), else_=0)))
         .where(quotes, Quotation.po_number.is_(None))
     ).one()
+    # The client counts a quotation as open while its work status isn't "Completed" (blank counts as
+    # not completed, like the Quotations page filter). They want how many, not the amount.
+    open_work, completed_work = session.exec(
+        select(func.sum(case((Quotation.work_completed.is_(True), 0), else_=1)),
+               func.sum(case((Quotation.work_completed.is_(True), 1), else_=0)))
+        .where(quotes)
+    ).one()
+
     # ----- repairing charges owed to the employees who did the work (quotation sheet) -----
     charged = and_(quotes, Quotation.employee_charges > 0)
     paid = Quotation.employee_paid.is_(True)
@@ -134,6 +142,8 @@ def build_dashboard(session: Session, firm_id: int | None = None) -> dict:
             "open_quotes": open_quotes,
             "open_quotes_value": round(open_value, 2),
             "open_quotes_no_amount": open_no_amount or 0,  # awaiting PO but no quoted amount filled in
+            "quotes_work_open": open_work or 0,  # work status not completed: the dashboard's "Open quotations"
+            "quotes_work_completed": completed_work or 0,
             "won_quotes": won_quotes,
             "won_quotes_value": round(won_value, 2),
         },
