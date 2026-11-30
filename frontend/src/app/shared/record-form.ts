@@ -44,13 +44,13 @@ export class RecordForm {
   protected isNew = computed(() => !this.row());
   protected noun = computed(() => (this.entity() === 'orders' ? 'order' : 'quotation'));
 
-  /** Live total for orders, the same way the server works it out (9% + 9% unless typed in). */
+  /** Live total for orders, the same way the server works it out (18% GST unless typed in). */
   protected total = computed(() => {
     const v = this.values();
     const amount = parseFloat(v['amount']);
     if (this.entity() !== 'orders' || isNaN(amount)) return null;
-    const tax = (key: string) => (v[key] === '' || v[key] === undefined ? Math.round(amount * 9) / 100 : parseFloat(v[key]) || 0);
-    return amount + tax('cgst') + tax('sgst');
+    const gst = v['gst'] === '' || v['gst'] === undefined ? 2 * (Math.round(amount * 9) / 100) : parseFloat(v['gst']) || 0;
+    return amount + gst;
   });
 
   constructor() {
@@ -66,7 +66,10 @@ export class RecordForm {
     const row = this.row() as Record<string, any> | null;
     const result: Record<string, string> = {};
     for (const field of this.sections().flatMap((s) => s.fields)) {
-      const value = field.custom ? row?.['extra']?.[field.key] : row?.[field.key];
+      let value = field.custom ? row?.['extra']?.[field.key] : row?.[field.key];
+      if (field.key === 'gst' && row && (row['cgst'] != null || row['sgst'] != null)) {
+        value = Math.round(((row['cgst'] ?? 0) + (row['sgst'] ?? 0)) * 100) / 100; // stored as two halves
+      }
       result[field.key] = value === null || value === undefined ? '' : String(value);
     }
     return result;

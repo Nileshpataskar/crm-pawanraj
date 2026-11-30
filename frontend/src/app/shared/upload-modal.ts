@@ -5,6 +5,7 @@ import { Api, errorMessage } from '../core/api';
 import { Firms } from '../core/firms';
 import { Period, Upload, UploadPlan, UploadResult } from '../core/models';
 import { UploadDialog } from '../core/upload-dialog';
+import { saveResponse } from './excel-viewer';
 
 const MAX_MB = 4; // must match MAX_UPLOAD_MB in backend/app/main.py
 
@@ -63,6 +64,23 @@ export class UploadModal {
   private loadInfo() {
     this.api.periods().subscribe((p) => this.periods.set(p));
     this.api.uploads().subscribe((u) => this.recent.set(u));
+  }
+
+  protected gettingTemplate = signal(false);
+
+  /** An empty Excel in exactly the layout the upload reads, with an instructions sheet. */
+  downloadTemplate() {
+    this.gettingTemplate.set(true);
+    this.api.downloadTemplate().subscribe({
+      next: (res) => {
+        saveResponse(res, 'Siddhivinayak_Upload_Template.xlsx');
+        this.gettingTemplate.set(false);
+      },
+      error: (err) => {
+        this.error.set(errorMessage(err, 'Could not download the template.'));
+        this.gettingTemplate.set(false);
+      },
+    });
   }
 
   reset() {

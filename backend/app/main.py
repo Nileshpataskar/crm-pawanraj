@@ -17,7 +17,7 @@ from sqlmodel import Session, func, select
 from .auth import create_token, get_current_user, hash_password, require_admin, verify_password
 from .dashboard import build_dashboard
 from .db import create_tables, engine, get_session
-from .excel_export import build_workbook
+from .excel_export import build_template, build_workbook
 from .excel_import import parse_workbook, period_label, workbook_grid
 from .firms import all_firms, create_firm, delete_firm, firm_counts, get_firm, move_firm, update_firm
 from .importer import TABLES, VISIBLE, commit_import, delete_period, delete_upload, plan_import
@@ -228,8 +228,15 @@ async def read_and_plan(file: UploadFile, session: Session, firm_id: int | None)
         sheets = parse_workbook(content, custom_fields_for_import(session))
     except Exception:
         raise HTTPException(400, "Could not read this file as an Excel workbook. Is it password-protected or damaged?")
+    if not any(s.kind for s in sheets) and any("No rows filled in" in w for s in sheets for w in s.warnings):
+        raise HTTPException(400, "The headings are right, but no rows are filled in yet.")
     if not any(s.kind for s in sheets):
-        raise HTTPException(400, "No PO summary or quotation sheet found in this file. Check the column headers.")
+        # Say what was found, so the user can see which headings to rename.
+        found = "; ".join(f"sheet '{s.sheet_name}' has {s.headers}" for s in sheets[:3])
+        raise HTTPException(400, "This file doesn't look like a PO summary or quotation sheet. "
+                                 "A PO summary needs a CUSTOMER NAME column plus PO NUMBER, INVOICE NUMBER, DATE or "
+                                 "DESCRIPTION; a quotation sheet needs WORK TITLE and QUOTE NO. "
+                                 f"Found: {found}.")
     return plan_import(session, sheets, firm.id), content, firm
 
 
@@ -478,6 +485,28 @@ def delete_location(location_id: int, session: Session = Depends(get_session)):
 
 # ---------- export (backup) ----------
 
+def export_sheets(entity: str, orders: list, quotes: list) -> list:
+    """Rows -> (entity, sheet, rows): orders on one running "PO" sheet like the client's own file (an
+    upload files each row under its order date's month again), quotations one sheet per year."""
+    sheets = []
+    if entity in ("orders", "all") and orders:
+        by_date = sorted(orders, key=lambda o: (o.order_date or o.invoice_date or date.max, o.id))
+        sheets.append(("orders", "PO", by_date))
+    if entity in ("quotations", "all"):
+        for period in sorted({q.period for q in quotes}, key=lambda p: p or ""):
+            sheets.append(("quotations", period, [q for q in quotes if q.period == period]))
+    return sheets
+
+
+def excel_download(session: Session, firm: Firm, sheets: list, name: str) -> Response:
+    fields = {e: custom_fields(session, e) for e in TABLES}
+    content = build_workbook(sheets, fields, {e: column_order(session, e) for e in TABLES})
+    firm_name = re.sub(r"[^\w-]+", "_", firm.name).strip("_")
+    filename = f"{firm_name}_{name}_{date.today():%d-%m-%Y}.xlsx"
+    return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
 @app.get("/api/export", dependencies=[Depends(get_current_user)])
 def export_excel(firm: int, entity: str = "all", session: Session = Depends(get_session)):
     """Excel backup of one firm in the client's own layout: one sheet per month / quotation year.
@@ -485,24 +514,42 @@ def export_excel(firm: int, entity: str = "all", session: Session = Depends(get_
     if entity not in ("orders", "quotations", "all"):
         raise HTTPException(400, "entity must be orders, quotations or all")
     the_firm = get_firm(session, firm)
-    sheets = []
-    if entity in ("orders", "all"):
-        orders = session.exec(select(Order).where(VISIBLE, Order.firm_id == firm)
-                              .order_by(Order.period, Order.order_date, Order.id)).all()
-        for period in sorted({o.period for o in orders}, key=lambda p: p or ""):
-            sheets.append(("orders", period, [o for o in orders if o.period == period]))
-    if entity in ("quotations", "all"):
-        quotes = session.exec(select(Quotation).where(Quotation.firm_id == firm)
-                              .order_by(Quotation.period, Quotation.work_location, Quotation.id)).all()
-        for period in sorted({q.period for q in quotes}, key=lambda p: p or ""):
-            sheets.append(("quotations", period, [q for q in quotes if q.period == period]))
-    fields = {e: custom_fields(session, e) for e in TABLES}
-    content = build_workbook(sheets, fields, {e: column_order(session, e) for e in TABLES})
+    orders = session.exec(select(Order).where(VISIBLE, Order.firm_id == firm)
+                          .order_by(Order.period, Order.order_date, Order.id)).all() if entity != "quotations" else []
+    quotes = session.exec(select(Quotation).where(Quotation.firm_id == firm)
+                          .order_by(Quotation.period, Quotation.work_location, Quotation.id)).all() if entity != "orders" else []
     name = {"orders": "Orders", "quotations": "Quotations", "all": "Backup"}[entity]
-    firm_name = re.sub(r"[^\w-]+", "_", the_firm.name).strip("_")
-    filename = f"{firm_name}_{name}_{date.today():%d-%m-%Y}.xlsx"
+    return excel_download(session, the_firm, export_sheets(entity, orders, quotes), name)
+
+
+class SelectedExport(BaseModel):
+    entity: Literal["orders", "quotations"]
+    firm: int
+    ids: list[int]
+
+
+@app.post("/api/export/selected", dependencies=[Depends(get_current_user)])
+def export_selected(body: SelectedExport, session: Session = Depends(get_session)):
+    """Only the rows the user has filtered on screen (their ids), in the same layout as the full export.
+    Rows of other firms are ignored even if their ids are sent."""
+    the_firm = get_firm(session, body.firm)
+    if not body.ids:
+        raise HTTPException(400, "No rows to export: the filters match nothing")
+    table = TABLES[body.entity]
+    rows = session.exec(select(table).where(table.id.in_(body.ids), table.firm_id == the_firm.id)
+                        .order_by(table.period, table.id)).all()
+    name = "Orders" if body.entity == "orders" else "Quotations"
+    sheets = export_sheets(body.entity, rows if body.entity == "orders" else [], rows if body.entity == "quotations" else [])
+    return excel_download(session, the_firm, sheets, f"{name}_filtered")
+
+
+@app.get("/api/template", dependencies=[Depends(get_current_user)])
+def download_template(session: Session = Depends(get_session)):
+    """An empty Excel in the layout the importer reads (with the custom columns), for filling in."""
+    fields = {e: custom_fields(session, e) for e in TABLES}
+    content = build_template(fields, {e: column_order(session, e) for e in TABLES})
     return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+                    headers={"Content-Disposition": 'attachment; filename="Siddhivinayak_Upload_Template.xlsx"'})
 
 
 @app.get("/api/uploads", dependencies=[Depends(get_current_user)])
@@ -552,7 +599,7 @@ def view_upload(upload_id: int, session: Session = Depends(get_session)):
     if content is None:
         raise HTTPException(404, "The original file wasn't kept for this upload (it was uploaded before files were stored).")
     sheets = workbook_grid(content)
-    kinds = {s.sheet_name: s for s in parse_workbook(content)}
+    kinds = {s.tab: s for s in parse_workbook(content)}
     for sheet in sheets:
         parsed = kinds.get(sheet["name"])
         sheet["type"] = parsed.kind if parsed else None

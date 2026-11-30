@@ -18,6 +18,20 @@ export function grnStatus(o: Pick<Order, 'invoice_number' | 'grn_done'>): Status
   return o.grn_done ? { label: 'GRN done', tone: 'good' } : { label: 'GRN pending', tone: 'warning' };
 }
 
+/** The order's WORK COMPLTED column (Nov 2026 layout). null = not filled in: no chip. */
+export function orderWorkStatus(o: Pick<Order, 'work_completed'>): Status | null {
+  if (o.work_completed === null || o.work_completed === undefined) return null;
+  return o.work_completed ? { label: 'Work done', tone: 'good' } : { label: 'Work pending', tone: 'warning' };
+}
+
+/** Has the employee who did the repair been paid? From PAYMENT GIVEN TO EMPLOYEE, or the charges
+ *  column alone (charges typed in, not marked YES). Nothing filled in: no chip. */
+export function employeeStatus(q: Pick<Quotation, 'employee_charges' | 'employee_paid'>): Status | null {
+  if (q.employee_paid === true) return { label: 'Employee paid', tone: 'good' };
+  if (q.employee_paid === false || q.employee_charges) return { label: 'Employee unpaid', tone: 'serious' };
+  return null;
+}
+
 /** How long an invoice has been waiting for payment. */
 export function agingStatus(days: number | null): Status {
   if (days === null) return { label: 'No date', tone: '' };

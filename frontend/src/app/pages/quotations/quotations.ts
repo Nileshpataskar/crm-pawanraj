@@ -15,7 +15,7 @@ import { FirmHeading } from '../../shared/firm-heading';
 import { InrPipe } from '../../shared/inr.pipe';
 import { LocationsDialog } from '../../shared/locations-dialog';
 import { RecordForm } from '../../shared/record-form';
-import { quoteStatus, workStatus } from '../../shared/status';
+import { employeeStatus, quoteStatus, workStatus } from '../../shared/status';
 
 const STATUS_FILTERS = {
   all: (_: Quotation) => true,
@@ -23,6 +23,10 @@ const STATUS_FILTERS = {
   won: (q: Quotation) => !!q.po_number,
   completed: (q: Quotation) => !!q.work_completed,
   not_completed: (q: Quotation) => !q.work_completed,
+  paid: (q: Quotation) => q.payment_received === true,
+  employee_paid: (q: Quotation) => q.employee_paid === true,
+  // Marked NO, or charges typed in without YES.
+  employee_unpaid: (q: Quotation) => q.employee_paid === false || (!!q.employee_charges && !q.employee_paid),
 };
 type StatusFilter = keyof typeof STATUS_FILTERS;
 
@@ -39,6 +43,7 @@ export class QuotationsPage {
   protected formatExtra = formatExtra;
   protected quoteStatus = quoteStatus;
   protected workStatus = workStatus;
+  protected employeeStatus = employeeStatus;
 
   // From the address: /quotations/2?status=open (the router fills these in).
   readonly firm = input.required<string>();
@@ -167,9 +172,16 @@ export class QuotationsPage {
     this.upload.dataChanged();
   }
 
-  exportExcel() {
+  /** Any filter or search active: the export can be just the rows on screen. */
+  protected isFiltered = computed(() => !!(this.search() || this.location() || this.status() !== 'all'));
+
+  /** filtered = true: only the rows the filters show. Otherwise every quotation of this firm. */
+  exportExcel(filtered = false) {
     this.exporting.set(true);
-    this.api.exportExcel('quotations', this.firmId()).subscribe({
+    const request = filtered
+      ? this.api.exportSelected('quotations', this.firmId(), this.filtered().map((r) => r.id))
+      : this.api.exportExcel('quotations', this.firmId());
+    request.subscribe({
       next: (res) => {
         saveResponse(res, 'Quotations.xlsx');
         this.exporting.set(false);

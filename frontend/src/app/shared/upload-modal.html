@@ -45,7 +45,14 @@
             </div>
           </fieldset>
 
-          <div class="text-xs font-semibold uppercase tracking-wide text-ink-3 mb-2">2. Choose the Excel file</div>
+          <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+            <div class="text-xs font-semibold uppercase tracking-wide text-ink-3">2. Choose the Excel file</div>
+            <button type="button" class="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline cursor-pointer"
+                    (click)="downloadTemplate()" [disabled]="gettingTemplate()" title="An empty Excel in the right layout, with instructions">
+              @if (gettingTemplate()) { <span class="spinner !size-3.5"></span> } @else { <span class="icon !text-base">download</span> }
+              Download template
+            </button>
+          </div>
           <label
             class="flex flex-col items-center justify-center gap-2 px-6 py-10 rounded-xl border-2 border-dashed text-center transition-colors"
             [class]="firm() === null ? 'border-line opacity-50 cursor-not-allowed' : dragging() ? 'border-accent bg-accent-soft cursor-pointer' : 'border-line-strong hover:bg-surface-2 hover:border-accent cursor-pointer'"

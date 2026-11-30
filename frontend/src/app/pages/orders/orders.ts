@@ -15,7 +15,7 @@ import { saveResponse } from '../../shared/excel-viewer';
 import { FirmHeading } from '../../shared/firm-heading';
 import { InrPipe } from '../../shared/inr.pipe';
 import { RecordForm } from '../../shared/record-form';
-import { grnStatus, paymentStatus } from '../../shared/status';
+import { grnStatus, orderWorkStatus, paymentStatus } from '../../shared/status';
 
 type SortKey = 'order_date' | 'invoice_date' | 'total_amount';
 
@@ -23,10 +23,11 @@ type SortKey = 'order_date' | 'invoice_date' | 'total_amount';
 const STATUS_FILTERS = {
   all: { label: 'Any status', test: (_: Order) => true },
   not_invoiced: { label: 'PO received, not invoiced', test: (o: Order) => !!o.po_number && !o.invoice_number },
-  unpaid: { label: 'Unpaid', test: (o: Order) => !!o.invoice_number && o.payment_received !== true },
-  paid: { label: 'Paid', test: (o: Order) => o.payment_received === true },
+  unpaid: { label: 'Payment pending', test: (o: Order) => !!o.invoice_number && o.payment_received !== true },
+  paid: { label: 'Payment received', test: (o: Order) => o.payment_received === true },
   dc_pending: { label: 'DC not received', test: (o: Order) => !!o.dc_number && o.dc_received !== true },
-  grn_pending: { label: 'GRN pending', test: (o: Order) => !!o.invoice_number && o.grn_done === false },
+  work_pending: { label: 'Work pending', test: (o: Order) => o.work_completed === false },
+  grn_pending: { label: 'GRN pending (older sheets)', test: (o: Order) => !!o.invoice_number && o.grn_done === false },
 };
 type StatusFilter = keyof typeof STATUS_FILTERS;
 
@@ -51,6 +52,7 @@ export class OrdersPage {
   protected paymentStatus = paymentStatus;
   protected formatExtra = formatExtra;
   protected grnStatus = grnStatus;
+  protected orderWorkStatus = orderWorkStatus;
 
   // From the address: /orders/2?status=unpaid&vendor=67791 (the router fills these in).
   readonly firm = input.required<string>();
@@ -151,18 +153,22 @@ export class OrdersPage {
     const o = this.selected();
     if (!o) return [];
     const yesNo = (v: boolean | null): Step['state'] => (v ? 'done' : v === false ? 'pending' : 'none');
-    return [
+    const paidOn = o.payment_date ? ` on ${new Date(o.payment_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+    const steps: (Step | null)[] = [
       { label: 'PO received', detail: o.po_number ? `PO ${o.po_number}` : 'No PO number yet', state: o.po_number ? 'done' : 'pending' },
       {
         label: 'Delivery challan',
         detail: o.dc_number ? `DC ${o.dc_number}${o.dc_received ? ', received back' : ', not received back'}` : 'No DC',
         state: o.dc_number ? yesNo(o.dc_received) : 'none',
       },
+      { label: 'Work completed', detail: o.work_completed ? 'Done' : o.work_completed === false ? 'Not done yet' : 'Not filled in', state: yesNo(o.work_completed) },
       { label: 'Invoiced', detail: o.invoice_number ? `Invoice #${o.invoice_number}` : 'Not invoiced yet', state: o.invoice_number ? 'done' : 'pending' },
-      { label: 'Print + stamp', detail: o.print_stamp ? 'Done' : 'Not done', state: yesNo(o.print_stamp) },
-      { label: 'GRN', detail: o.grn_done ? 'Complete' : o.grn_done === false ? 'Incomplete' : 'Not applicable', state: yesNo(o.grn_done) },
-      { label: 'Payment received', detail: o.payment_received ? 'Received in bank' : 'Not received', state: o.payment_received ? 'done' : 'pending' },
+      // Older sheets only: shown when the row has them.
+      o.print_stamp === null ? null : { label: 'Print + stamp', detail: o.print_stamp ? 'Done' : 'Not done', state: yesNo(o.print_stamp) },
+      o.grn_done === null ? null : { label: 'GRN', detail: o.grn_done ? 'Complete' : 'Incomplete', state: yesNo(o.grn_done) },
+      { label: 'Payment received', detail: o.payment_received ? `Received in bank${paidOn}` : 'Not received', state: o.payment_received ? 'done' : 'pending' },
     ];
+    return steps.filter((s): s is Step => s !== null);
   });
 
   constructor() {
@@ -233,9 +239,16 @@ export class OrdersPage {
     this.upload.dataChanged();
   }
 
-  exportExcel() {
+  /** Any filter or search active: the export can be just the rows on screen. */
+  protected isFiltered = computed(() => !!(this.search() || this.customer() || this.vendor() || this.status() !== 'all'));
+
+  /** filtered = true: only the rows the filters show. Otherwise every order of this firm. */
+  exportExcel(filtered = false) {
     this.exporting.set(true);
-    this.api.exportExcel('orders', this.firmId()).subscribe({
+    const request = filtered
+      ? this.api.exportSelected('orders', this.firmId(), this.filtered().map((r) => r.id))
+      : this.api.exportExcel('orders', this.firmId());
+    request.subscribe({
       next: (res) => {
         saveResponse(res, 'Orders.xlsx');
         this.exporting.set(false);

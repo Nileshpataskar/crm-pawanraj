@@ -94,7 +94,8 @@ export class DashboardPage {
       tile('Unpaid invoices', a.unpaid_invoices, 'payments', 'orange', 'unpaid'),
       tile('Work to bill', a.to_invoice, 'receipt_long', 'blue', 'not_invoiced'),
       tile('DC not received', a.dc_not_received, 'local_shipping', 'amber', 'dc_pending'),
-      tile('GRN pending', a.grn_pending, 'fact_check', 'violet', 'grn_pending'),
+      // The current sheets track WORK COMPLTED instead of GRN.
+      tile('Work pending', a.work_pending, 'engineering', 'violet', 'work_pending'),
     ];
   });
 
@@ -104,6 +105,15 @@ export class DashboardPage {
     return [
       { label: 'Received', value: k?.received_total ?? 0, color: 'series-1' },
       { label: 'Outstanding', value: k?.outstanding_total ?? 0, color: 'series-2' },
+    ];
+  });
+
+  protected employeePay = computed(() => this.data()?.employee_payments ?? null);
+  protected employeeSlices = computed<DonutSlice[]>(() => {
+    const e = this.employeePay();
+    return [
+      { label: 'Paid to employees', value: e?.paid ?? 0, color: 'series-1' },
+      { label: 'Still to pay', value: e?.pending ?? 0, color: 'series-2' },
     ];
   });
 

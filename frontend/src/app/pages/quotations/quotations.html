@@ -6,9 +6,17 @@
         @if (auth.isAdmin()) { Click a row to edit it. }</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button class="btn" (click)="exportExcel()" [disabled]="exporting()" title="Download all quotations as Excel (backup)">
-        @if (exporting()) { <span class="spinner"></span> Exporting… } @else { <span class="icon">download</span>Export Excel }
-      </button>
+      @if (isFiltered()) {
+        <button class="btn" (click)="exportExcel(true)" [disabled]="exporting() || !filtered().length"
+                title="Download only the quotations the filters show">
+          @if (exporting()) { <span class="spinner"></span> Exporting… } @else { <span class="icon">download</span>Export filtered ({{ filtered().length }}) }
+        </button>
+        <button class="btn btn-ghost" (click)="exportExcel()" [disabled]="exporting()" title="Download all quotations of this firm">Export all</button>
+      } @else {
+        <button class="btn" (click)="exportExcel()" [disabled]="exporting()" title="Download all quotations as Excel (backup)">
+          @if (exporting()) { <span class="spinner"></span> Exporting… } @else { <span class="icon">download</span>Export Excel }
+        </button>
+      }
       @if (auth.isAdmin()) {
         <button class="btn" (click)="showLocations.set(true)"><span class="icon">location_on</span>Locations</button>
         <button class="btn" (click)="showColumns.set(true)"><span class="icon">view_column</span>Columns</button>
@@ -62,6 +70,9 @@
         <option value="won">PO received</option>
         <option value="completed">Work completed</option>
         <option value="not_completed">Work not completed</option>
+        <option value="paid">Payment received</option>
+        <option value="employee_paid">Payment given to employee</option>
+        <option value="employee_unpaid">Payment to employee pending</option>
       </select>
       @if (search() || location() || status() !== 'all') {
         <button class="btn btn-ghost btn-sm" (click)="clearFilters()">Clear filters</button>
@@ -121,6 +132,11 @@
                             @if (q.po_number && q.payment_received !== null) {
                               <span class="chip" [class]="q.payment_received ? 'good' : 'serious'">
                                 {{ q.payment_received ? 'Paid' : 'Unpaid' }}
+                              </span>
+                            }
+                            @if (employeeStatus(q); as es) {
+                              <span class="chip" [class]="es.tone" [title]="'Repairing charges to employee: ₹' + q.employee_charges">
+                                {{ es.label }}@if (q.employee_charges) { · {{ q.employee_charges | inr: 'whole' }} }
                               </span>
                             }
                           </div>

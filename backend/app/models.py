@@ -103,6 +103,9 @@ class Order(SQLModel, table=True):
     grn_done: bool | None = None
     purchase_bill_received: bool | None = None
     payment_received: bool | None = None
+    # Added with the client's Nov 2026 sheet layout:
+    work_completed: bool | None = None
+    payment_date: date | None = None  # when the payment reached the bank
     # Values of the admin-defined custom columns, e.g. {"site_engineer": "Ravi"}. See CustomField.
     extra: dict | None = Field(default=None, sa_column=Column(JSON))
 
@@ -133,6 +136,11 @@ class Quotation(SQLModel, table=True):
     invoice_number: str | None = None
     grn_done: bool | None = None
     payment_received: bool | None = None
+    # Added with the client's Nov 2026 sheet layout:
+    payment_date: date | None = None  # when the payment reached the bank
+    employee_charges: float | None = None  # repairing charges to be paid to the employee who did the work
+    employee_paid: bool | None = None  # payment given to that employee (YES / NO / NA)
+    employee_payment_date: date | None = None
     extra: dict | None = Field(default=None, sa_column=Column(JSON))
 
 

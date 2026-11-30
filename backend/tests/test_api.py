@@ -200,10 +200,13 @@ def test_reuploading_an_older_month_does_not_overwrite_newer_data(client):
     assert client.get("/api/dashboard").json()["kpis"]["received_total"] == 107365.56 + 5192
 
 
-def test_month_guessed_from_dates_when_sheet_name_has_none(client):
-    sheet = upload_bytes(client, "x.xlsx", make_workbook("Sheet1"), preview=True).json()["sheets"][0]
-    assert sheet["period"] == "2026-05"
-    assert "using May 2026" in sheet["warnings"][0]
+def test_sheet_without_month_is_split_by_order_date(client):
+    # The sample's rows have order dates in March, April and May (and one row with no date).
+    sheets = upload_bytes(client, "x.xlsx", make_workbook("Sheet1"), preview=True).json()["sheets"]
+    assert [(s["sheet"], s["rows"]) for s in sheets] == [
+        ("Sheet1 · March 2026", 1), ("Sheet1 · April 2026", 1), ("Sheet1 · May 2026", 13)]
+    assert "split by order date" in sheets[0]["warnings"][0]
+    assert any("no order or invoice date" in w for w in sheets[0]["warnings"])
 
 
 def test_missing_column_is_a_warning(client):
@@ -371,7 +374,7 @@ def test_export_is_a_backup_that_can_be_uploaded_again(anon, client):
     import io
     import openpyxl
     wb = openpyxl.load_workbook(io.BytesIO(res.content))
-    assert wb.sheetnames == ["MAY - 2026", "JUNE - 2026", "JULY - 2026", "2026-27"]
+    assert wb.sheetnames == ["PO", "2026-27"]  # one running PO sheet, like the client's own file
 
     # Wipe everything, then restore by uploading the backup.
     for p in client.get("/api/periods").json():
@@ -530,3 +533,172 @@ def test_viewer_cannot_manage_firms(anon):
     assert viewer.post("/api/firms", json={"name": "X"}).status_code == 403
     assert viewer.patch(f"/api/firms/{FIRM_1}", json={"name": "X"}).status_code == 403
     assert viewer.get("/api/firms/summary").status_code == 200
+
+
+# ---------- sheets laid out differently (e.g. the second firm's) ----------
+
+def plain_workbook(sheet_name, header_renames, title=True):
+    """The May sample re-typed as a plain sheet (no Excel Table): optionally a title row and a blank
+    row above the headings, and some headings worded differently."""
+    import io
+    import openpyxl
+
+    src = openpyxl.load_workbook(DATA / "po_summary.xlsx", data_only=True).active
+    rows = [[c.value for c in row] for row in src["A1:AA16"]]
+    rows[0] = [header_renames.get(h, h) for h in rows[0]]
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = sheet_name
+    if title:
+        ws.append(["S S COOLING SYSTEMS & ENT - PO SUMMARY"])
+        ws.append([])
+    for row in rows:
+        ws.append(row)
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def test_sheet_with_title_rows_and_other_heading_names(client):
+    content = plain_workbook("JUNE - 2026", {"CUSTOMER NAME": "PARTY NAME", "PR / PO NUMBER": "PO NO.",
+                                             "INVOICE NUMBER": "INVOICE NO.", "DESCRIPTION": "PARTICULARS"})
+    res = upload_bytes(client, "ss.xlsx", content, firm=FIRM_2)
+    assert res.status_code == 200, res.text
+    sheet = res.json()["sheets"][0]
+    assert sheet["type"] == "orders" and sheet["rows"] == 15
+    assert any("PARTY NAME → CUSTOMER NAME" in w for w in sheet["warnings"])  # tells the user how it read them
+    first = next(o for o in client.get(f"/api/orders?firm={FIRM_2}").json() if o["excel_row"] == 4)  # row 4: under title+blank+headings
+    assert first["customer"] == "BFL" and first["po_number"] == "4601545200" and first["invoice_number"] == "24"
+    assert client.get(f"/api/dashboard?firm={FIRM_2}").json()["kpis"]["invoiced_total"] == 196756.46
+
+
+def test_unrecognised_file_says_which_headings_it_found(client):
+    import io
+    import openpyxl
+    wb = openpyxl.Workbook()
+    wb.active.append(["SR NO", "ITEM", "RATE", "STOCK"])
+    wb.active.append([1, "Copper pipe", 450, 12])
+    out = io.BytesIO()
+    wb.save(out)
+    res = upload_bytes(client, "stock.xlsx", out.getvalue(), preview=True)
+    assert res.status_code == 400
+    detail = res.json()["detail"]
+    assert "CUSTOMER NAME" in detail and "WORK TITLE" in detail  # what's needed
+    assert "SR NO, ITEM, RATE, STOCK" in detail  # what was found
+
+
+# ---------- the upload template ----------
+
+def test_template_filled_in_and_uploaded(client):
+    import io
+    import openpyxl
+
+    res = client.get("/api/template")
+    assert res.status_code == 200 and "Template" in res.headers["content-disposition"]
+    wb = openpyxl.load_workbook(io.BytesIO(res.content))
+    assert wb.sheetnames[:2] == ["Instructions", "PO"] and len(wb.sheetnames) == 3
+
+    # Uploading it empty: a clear message, nothing saved.
+    empty = upload_bytes(client, "template.xlsx", res.content, preview=True)
+    assert empty.status_code == 400 and "no rows are filled in" in empty.json()["detail"]
+
+    # Fill the PO sheet with the rows of the client's new-format file (same columns), leave quotations empty.
+    src = openpyxl.load_workbook(DATA / "PO Summary new format.xlsx", data_only=True).active
+    ws = wb["PO"]
+    assert [c.value for c in ws[1]][:3] == ["SR.NO.", "CUSTOMER NAME", "ORDER DATE"]
+    # Write from row 2, like typing in Excel. (Not ws.append: the template's 500 pre-formatted empty
+    # rows count as used, so append would write below them.)
+    for r, row in enumerate(src.iter_rows(min_row=2, max_row=6, max_col=25, values_only=True), start=2):
+        for c, value in enumerate(row, start=1):
+            ws.cell(row=r, column=c, value=value)
+    out = io.BytesIO()
+    wb.save(out)
+    res = upload_bytes(client, "filled.xlsx", out.getvalue())
+    assert res.status_code == 200, res.text
+    kinds = {s["sheet"]: (s["type"], s["rows"]) for s in res.json()["sheets"]}
+    assert kinds["PO · October 2026"] == ("orders", 1) and kinds["PO · November 2026"] == ("orders", 4)
+    assert kinds["Instructions"] == (None, 0)  # the example row there is never imported
+    assert kpis(client)["invoiced_total"] == 160937.18  # the TOTAL in the client's sheet
+
+
+# ---------- the client's Nov 2026 sheet layouts ----------
+
+def test_new_po_format_running_sheet(client):
+    content = (DATA / "PO Summary new format.xlsx").read_bytes()
+    res = upload_bytes(client, "PO Summary new format.xlsx", content)
+    assert res.status_code == 200, res.text
+    assert [(s["sheet"], s["rows"]) for s in res.json()["sheets"]] == [("PO · October 2026", 1), ("PO · November 2026", 4)]
+    warnings = " ".join(w for s in res.json()["sheets"] for w in s["warnings"])
+    assert "not found" not in warnings and "Read these headings" not in warnings  # the new layout is the standard one
+
+    first = next(o for o in client.get("/api/orders?firm=1").json() if o["po_number"] == "4200025045")
+    assert first["sheet_name"] == "PO" and first["period"] == "2026-10"
+    assert (first["cgst"], first["sgst"], first["total_amount"]) == (1800, 1800, 23600)  # GST 3,600 split in two
+    assert first["work_completed"] is True and first["payment_date"] == "2026-11-24"
+
+    # Uploading the running sheet again replaces month by month: still 5 orders, not 10.
+    upload_bytes(client, "PO Summary new format.xlsx", content)
+    assert len(client.get("/api/orders?firm=1").json()) == 5
+
+
+def test_new_quotation_format(client):
+    res = upload_bytes(client, "q.xlsx", (DATA / "Quotation Summary new format.xlsx").read_bytes())
+    assert res.status_code == 200, res.text
+    sheet = res.json()["sheets"][0]
+    assert sheet["rows"] == 55 and not any("appears more than once" in w for w in sheet["warnings"])
+    quote = next(q for q in client.get("/api/quotations?firm=1").json() if q["work_title"] == "MCD 1 - MD4 LINE MQC CABIN PARTITION WORK")
+    assert (quote["employee_charges"], quote["employee_paid"], quote["employee_payment_date"]) == (3000, True, "2026-11-24")
+    assert next(q for q in client.get("/api/quotations?firm=1").json() if q["quote_number"] == "2" and q["work_location"] == "MCD 1")["po_number"] == "4601547720"
+
+
+def test_typed_in_order_with_combined_gst(client):
+    order = client.post("/api/orders", json={"firm_id": FIRM_1, "customer": "BFL", "description": "x",
+                                             "amount": 20000, "gst": 3600, "work_completed": True,
+                                             "payment_date": "2026-11-24"}).json()
+    assert (order["cgst"], order["sgst"], order["total_amount"]) == (1800, 1800, 23600)
+
+
+def test_dashboard_lists_work_not_completed(client):
+    upload_bytes(client, "po.xlsx", (DATA / "PO Summary new format.xlsx").read_bytes())
+    pending = client.get("/api/dashboard").json()["attention"]["work_pending"]
+    assert sorted(o["po_number"] for o in pending) == ["4601592913", "4601601246"]  # WORK COMPLTED = NO
+
+
+# ---------- filters, filtered export, employee payments ----------
+
+def test_export_only_the_selected_rows(client):
+    import io
+    import openpyxl
+    upload_bytes(client, "q.xlsx", (DATA / "Quotation Summary new format.xlsx").read_bytes())
+    quotes = client.get("/api/quotations?firm=1").json()
+    chosen = [q for q in quotes if q["work_location"] == "MCD 1" and q["po_number"]]  # "MCD 1" + "PO received"
+    res = client.post("/api/export/selected", json={"entity": "quotations", "firm": FIRM_1, "ids": [q["id"] for q in chosen]})
+    assert res.status_code == 200 and "filtered" in res.headers["content-disposition"]
+    ws = openpyxl.load_workbook(io.BytesIO(res.content)).active
+    assert ws.max_row - 1 == len(chosen) > 0
+    assert {r[0] for r in ws.iter_rows(min_row=2, max_col=1, values_only=True)} == {"MCD 1"}
+
+    # Another firm's rows are never included, and an empty selection is refused.
+    other = client.post("/api/export/selected", json={"entity": "quotations", "firm": FIRM_2, "ids": [q["id"] for q in chosen]})
+    assert openpyxl.load_workbook(io.BytesIO(other.content)).sheetnames == ["No data"]
+    assert client.post("/api/export/selected", json={"entity": "orders", "firm": FIRM_1, "ids": []}).status_code == 400
+
+
+def test_dashboard_employee_payments(client):
+    upload_bytes(client, "q.xlsx", (DATA / "Quotation Summary new format.xlsx").read_bytes())
+    quotes = client.get("/api/quotations?firm=1").json()
+    charged = [q for q in quotes if q["employee_charges"]]
+    expected_paid = sum(q["employee_charges"] for q in charged if q["employee_paid"])
+    expected_pending = sum(q["employee_charges"] for q in charged if not q["employee_paid"])
+    pay = client.get("/api/dashboard").json()["employee_payments"]
+    assert (pay["paid"], pay["pending"]) == (expected_paid, expected_pending)
+    assert pay["paid_count"] + pay["pending_count"] == len(charged)
+    assert pay["unpaid_without_amount"] == len([q for q in quotes if q["employee_paid"] is False and not q["employee_charges"]]) > 0
+    assert client.get(f"/api/dashboard?firm={FIRM_2}").json()["employee_payments"]["paid"] == 0  # per firm
+
+
+def test_open_quotation_without_amount_is_reported(client):
+    client.post("/api/quotations", json={"firm_id": FIRM_2, "work_title": "AC duct work"})  # no quoted amount
+    client.post("/api/quotations", json={"firm_id": FIRM_2, "work_title": "Panel AC", "total_amount": 5000})
+    k = client.get(f"/api/dashboard?firm={FIRM_2}").json()["kpis"]
+    assert (k["open_quotes"], k["open_quotes_value"], k["open_quotes_no_amount"]) == (2, 5000, 1)

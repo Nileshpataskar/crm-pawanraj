@@ -106,6 +106,16 @@ export class Api {
   }
 
   /** One firm's orders, quotations or both as an Excel backup (a Blob). */
+  /** An empty Excel in the layout the upload expects, to fill in. */
+  downloadTemplate() {
+    return this.http.get(`${API}/template`, { responseType: 'blob', observe: 'response' });
+  }
+
+  /** Only these rows (what the filters show), in the same layout as the full export. */
+  exportSelected(entity: Entity, firm: number, ids: number[]) {
+    return this.http.post(`${API}/export/selected`, { entity, firm, ids }, { responseType: 'blob', observe: 'response' });
+  }
+
   exportExcel(entity: Entity | 'all', firm: number) {
     return this.http.get(`${API}/export`, { params: { entity, firm }, responseType: 'blob', observe: 'response' });
   }

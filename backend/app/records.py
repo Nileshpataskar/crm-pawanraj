@@ -118,7 +118,11 @@ def save(session: Session, entity: str, body: dict, row=None):
             invoiced = values.get("invoice_date", row.invoice_date)
             if ordered and invoiced and invoiced < ordered:
                 bad("Invoice date can't be before the order date")
-        # GST like the client's sheet: CGST and SGST are 9% each unless typed in. Total is worked out.
+        # GST like the client's sheet: one "GST (CGST + SGST)" figure, stored as two halves.
+        if "gst" in values:
+            gst = values.pop("gst")
+            values["cgst"] = values["sgst"] = round(gst / 2, 2) if gst is not None else None
+        # Not typed in: 9% + 9% of the amount. The total is always worked out.
         if "amount" in values:
             amount = values["amount"]
             for tax in ("cgst", "sgst"):

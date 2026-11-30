@@ -84,6 +84,8 @@ export interface Order {
   grn_done: boolean | null;
   purchase_bill_received: boolean | null;
   payment_received: boolean | null;
+  work_completed: boolean | null; // Nov 2026 layout
+  payment_date: string | null; // when the money reached the bank
 }
 
 export interface Quotation {
@@ -111,6 +113,10 @@ export interface Quotation {
   invoice_number: string | null;
   grn_done: boolean | null;
   payment_received: boolean | null;
+  payment_date: string | null;
+  employee_charges: number | null; // repairing charges to pay the employee who did the work
+  employee_paid: boolean | null;
+  employee_payment_date: string | null;
 }
 
 export interface Upload {
@@ -193,6 +199,8 @@ export interface BriefOrder {
 }
 
 export interface Dashboard {
+  /** Repairing charges owed to employees (quotation sheet): paid vs still to pay. */
+  employee_payments: { paid: number; paid_count: number; pending: number; pending_count: number; unpaid_without_amount: number };
   kpis: {
     orders: number;
     invoices: number;
@@ -201,6 +209,7 @@ export interface Dashboard {
     outstanding_total: number;
     open_quotes: number;
     open_quotes_value: number;
+    open_quotes_no_amount: number; // awaiting PO, quoted amount not filled in
     won_quotes: number;
     won_quotes_value: number;
   };
@@ -222,6 +231,7 @@ export interface Dashboard {
     to_invoice: BriefOrder[];
     dc_not_received: BriefOrder[];
     grn_pending: BriefOrder[];
+    work_pending: BriefOrder[]; // orders whose WORK COMPLTED is NO
   };
 }
 

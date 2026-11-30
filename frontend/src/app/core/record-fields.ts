@@ -44,6 +44,7 @@ const ORDER_SECTIONS: FormSection[] = [
       { key: 'delivery_date', label: 'Delivery date', type: 'date' },
       { key: 'dc_number', label: 'DC number', type: 'text' },
       { key: 'dc_received', label: 'DC receipt', type: 'yesno', yesNo: ['Received', 'Not received'] },
+      { key: 'work_completed', label: 'Work completed', type: 'yesno' },
     ],
   },
   {
@@ -53,12 +54,10 @@ const ORDER_SECTIONS: FormSection[] = [
       { key: 'invoice_date', label: 'Invoice date', type: 'date' },
       { key: 'jcc', label: 'JCC', type: 'text' },
       { key: 'amount', label: 'Amount (before GST)', type: 'number' },
-      { key: 'cgst', label: 'CGST', type: 'number', hint: 'Leave empty for 9%' },
-      { key: 'sgst', label: 'SGST', type: 'number', hint: 'Leave empty for 9%' },
-      { key: 'print_stamp', label: 'Print + stamp', type: 'yesno' },
-      { key: 'grn_done', label: 'GRN', type: 'yesno', yesNo: ['Complete', 'Incomplete'] },
-      { key: 'purchase_bill_received', label: 'Purchase bill received', type: 'yesno' },
+      // One figure like the client's sheet; the server stores it as CGST + SGST halves.
+      { key: 'gst', label: 'GST (CGST + SGST)', type: 'number', hint: 'Leave empty for 18%' },
       { key: 'payment_received', label: 'Payment received in bank', type: 'yesno' },
+      { key: 'payment_date', label: 'Payment received date', type: 'date' },
     ],
   },
 ];
@@ -80,15 +79,19 @@ const QUOTATION_SECTIONS: FormSection[] = [
   {
     title: 'PO & billing',
     fields: [
-      { key: 'pr_number', label: 'PR number', type: 'text' },
-      { key: 'booked', label: 'Booked', type: 'yesno', yesNo: ['Yes', 'Not yet'] },
-      { key: 'po_number', label: 'PO number', type: 'text' },
-      { key: 'po_released', label: 'PO status', type: 'yesno', yesNo: ['Released', 'Not released'] },
+      { key: 'po_number', label: 'PR / PO number', type: 'text' },
       { key: 'po_amount', label: 'PO amount', type: 'number' },
       { key: 'invoice_number', label: 'Invoice number', type: 'text' },
-      { key: 'print_stamp', label: 'Print + stamp', type: 'yesno' },
-      { key: 'grn_done', label: 'GRN', type: 'yesno' },
       { key: 'payment_received', label: 'Money received in bank', type: 'yesno' },
+      { key: 'payment_date', label: 'Payment received date', type: 'date' },
+    ],
+  },
+  {
+    title: 'Employee repairing charges',
+    fields: [
+      { key: 'employee_charges', label: 'Repairing charges to employee', type: 'number' },
+      { key: 'employee_paid', label: 'Payment given to employee', type: 'yesno' },
+      { key: 'employee_payment_date', label: 'Repairing payment date', type: 'date' },
     ],
   },
 ];

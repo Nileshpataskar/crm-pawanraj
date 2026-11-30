@@ -5,9 +5,17 @@
       <p class="mt-1 text-ink-2">Every PO line of {{ firmName() }}, from the Excel sheets and typed in here. Click a row to see its full status.</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button class="btn" (click)="exportExcel()" [disabled]="exporting()" title="Download all orders as Excel (backup)">
-        @if (exporting()) { <span class="spinner"></span> Exporting… } @else { <span class="icon">download</span>Export Excel }
-      </button>
+      @if (isFiltered()) {
+        <button class="btn" (click)="exportExcel(true)" [disabled]="exporting() || !filtered().length"
+                title="Download only the orders the filters show">
+          @if (exporting()) { <span class="spinner"></span> Exporting… } @else { <span class="icon">download</span>Export filtered ({{ filtered().length }}) }
+        </button>
+        <button class="btn btn-ghost" (click)="exportExcel()" [disabled]="exporting()" title="Download all orders of this firm">Export all</button>
+      } @else {
+        <button class="btn" (click)="exportExcel()" [disabled]="exporting()" title="Download all orders as Excel (backup)">
+          @if (exporting()) { <span class="spinner"></span> Exporting… } @else { <span class="icon">download</span>Export Excel }
+        </button>
+      }
       @if (auth.isAdmin()) {
         <button class="btn" (click)="showColumns.set(true)"><span class="icon">view_column</span>Columns</button>
         @if (!archived()) {
@@ -135,6 +143,9 @@
                           <div class="flex flex-col items-start gap-1">
                             @let pay = paymentStatus(o);
                             <span class="chip" [class]="pay.tone">{{ pay.label }}</span>
+                            @if (orderWorkStatus(o); as work) {
+                              <span class="chip" [class]="work.tone">{{ work.label }}</span>
+                            }
                             @if (grnStatus(o); as grn) {
                               <span class="chip" [class]="grn.tone">{{ grn.label }}</span>
                             }
@@ -206,8 +217,13 @@
       <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide text-ink-3">Amounts</h3>
       <dl class="mt-2 grid grid-cols-2 gap-y-1.5 text-[13px] tabular-nums">
         <dt class="text-ink-2">Amount</dt><dd class="text-right">{{ o.amount | inr }}</dd>
-        <dt class="text-ink-2">CGST</dt><dd class="text-right">{{ o.cgst | inr }}</dd>
-        <dt class="text-ink-2">SGST</dt><dd class="text-right">{{ o.sgst | inr }}</dd>
+        <dt class="text-ink-2">GST (CGST + SGST)</dt>
+        <dd class="text-right">
+          {{ o.cgst === null && o.sgst === null ? '—' : ((o.cgst ?? 0) + (o.sgst ?? 0) | inr) }}
+          @if (o.cgst !== null || o.sgst !== null) {
+            <div class="text-xs text-ink-3">{{ o.cgst | inr }} + {{ o.sgst | inr }}</div>
+          }
+        </dd>
         <dt class="font-semibold pt-1.5 border-t border-line">Total</dt>
         <dd class="font-semibold text-right pt-1.5 border-t border-line">{{ o.total_amount | inr }}</dd>
       </dl>
@@ -226,7 +242,11 @@
         <dt class="text-ink-2">Delivery date</dt><dd>{{ (o.delivery_date | date: 'd MMM y') ?? '—' }}</dd>
         <dt class="text-ink-2">Invoice date</dt><dd>{{ (o.invoice_date | date: 'd MMM y') ?? '—' }}</dd>
         <dt class="text-ink-2">JCC</dt><dd>{{ o.jcc ?? '—' }}</dd>
-        <dt class="text-ink-2">Purchase bill</dt><dd>{{ o.purchase_bill_received ? 'Received' : o.purchase_bill_received === false ? 'Not received' : '—' }}</dd>
+        <dt class="text-ink-2">Work completed</dt><dd>{{ o.work_completed ? 'Yes' : o.work_completed === false ? 'No' : '—' }}</dd>
+        <dt class="text-ink-2">Payment date</dt><dd>{{ (o.payment_date | date: 'd MMM y') ?? '—' }}</dd>
+        @if (o.purchase_bill_received !== null) {
+          <dt class="text-ink-2">Purchase bill</dt><dd>{{ o.purchase_bill_received ? 'Received' : 'Not received' }}</dd>
+        }
         @for (f of orderFields(); track f.id) {
           <dt class="text-ink-2">{{ f.label }}</dt><dd>{{ formatExtra(f, o.extra?.[f.key]) }}</dd>
         }

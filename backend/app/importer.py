@@ -152,7 +152,7 @@ def commit_import(session: Session, plans: list[SheetPlan], filename: str, firm_
             # ...unless the new sheet has them again, in which case they're hidden again here.
             session.execute(update(Order).where(Order.id.in_(plan.replaces_ids)).values(replaced_by_period=s.period))
         session.add_all(
-            table(**row, upload_id=upload.id, firm_id=firm_id, sheet_name=s.sheet_name, period=s.period)
+            table(**row, upload_id=upload.id, firm_id=firm_id, sheet_name=s.tab, period=s.period)
             for row in plan.rows
         )
         session.flush()

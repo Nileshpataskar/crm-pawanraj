@@ -96,11 +96,30 @@ def build_dashboard(session: Session, firm_id: int | None = None) -> dict:
     to_invoice = session.exec(select(Order).where(visible, Order.po_number.is_not(None), Order.invoice_number.is_(None))).all()
     dc_pending = session.exec(select(Order).where(visible, Order.dc_number.is_not(None), Order.dc_received.is_not(True))).all()
     grn_pending = session.exec(select(Order).where(visible, INVOICED, Order.grn_done.is_(False))).all()
+    # The current sheet tracks "WORK COMPLTED" instead of GRN.
+    work_pending = session.exec(select(Order).where(visible, Order.work_completed.is_(False))).all()
 
     # ----- quotation pipeline: quotes without a PO are still open -----
-    open_quotes, open_value = session.exec(
-        select(func.count(), total(Quotation.total_amount)).where(quotes, Quotation.po_number.is_(None))
+    open_quotes, open_value, open_no_amount = session.exec(
+        select(func.count(), total(Quotation.total_amount),
+               func.sum(case((Quotation.total_amount.is_(None) | (Quotation.total_amount == 0), 1), else_=0)))
+        .where(quotes, Quotation.po_number.is_(None))
     ).one()
+    # ----- repairing charges owed to the employees who did the work (quotation sheet) -----
+    charged = and_(quotes, Quotation.employee_charges > 0)
+    paid = Quotation.employee_paid.is_(True)
+    paid_count, paid_value, pending_count, pending_value = session.exec(
+        select(func.sum(case((paid, 1), else_=0)), total(case((paid, Quotation.employee_charges), else_=0)),
+               func.sum(case((paid, 0), else_=1)), total(case((paid, 0), else_=Quotation.employee_charges)))
+        .where(charged)
+    ).one()
+    # Marked "payment given to employee: NO" but no charges typed in: can't be in the totals, so count them.
+    no_amount = session.exec(
+        select(func.count()).select_from(Quotation).where(
+            quotes, Quotation.employee_paid.is_(False),
+            (Quotation.employee_charges.is_(None)) | (Quotation.employee_charges == 0))
+    ).one()
+
     won_quotes, won_value = session.exec(
         select(func.count(), total(Quotation.po_amount)).where(quotes, Quotation.po_number.is_not(None))
     ).one()
@@ -114,8 +133,14 @@ def build_dashboard(session: Session, firm_id: int | None = None) -> dict:
             "outstanding_total": round(invoiced_total - received_total, 2),
             "open_quotes": open_quotes,
             "open_quotes_value": round(open_value, 2),
+            "open_quotes_no_amount": open_no_amount or 0,  # awaiting PO but no quoted amount filled in
             "won_quotes": won_quotes,
             "won_quotes_value": round(won_value, 2),
+        },
+        "employee_payments": {
+            "paid": round(paid_value, 2), "paid_count": paid_count or 0,
+            "pending": round(pending_value, 2), "pending_count": pending_count or 0,
+            "unpaid_without_amount": no_amount,
         },
         "by_customer": by_customer,
         "by_firm": by_firm,
@@ -131,6 +156,7 @@ def build_dashboard(session: Session, firm_id: int | None = None) -> dict:
             "to_invoice": [_brief(o) for o in to_invoice],
             "dc_not_received": [_brief(o) for o in dc_pending],
             "grn_pending": [_brief(o) for o in grn_pending],
+            "work_pending": [_brief(o) for o in work_pending],
         },
     }
 
