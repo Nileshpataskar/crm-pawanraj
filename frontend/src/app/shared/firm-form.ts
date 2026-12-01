@@ -6,7 +6,7 @@ import { Firm, FirmInput } from '../core/models';
 type Key = 'name' | 'gstin' | 'contact_person' | 'phone' | 'email' | 'address' | 'notes';
 
 const FIELDS: { key: Key; label: string; placeholder?: string; area?: boolean; wide?: boolean; hint?: string }[] = [
-  { key: 'name', label: 'Firm name', placeholder: 'Siddhivinayak Enterprises', wide: true },
+  { key: 'name', label: 'Firm name', placeholder: 'Siddhivinayak Ventures', wide: true },
   { key: 'gstin', label: 'GSTIN', placeholder: '27ABCDE1234F1Z5', hint: '15 characters' },
   { key: 'contact_person', label: 'Contact person', placeholder: 'Sagar Gaikwad' },
   { key: 'phone', label: 'Phone', placeholder: '+91 98220 12345' },
