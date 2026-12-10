@@ -549,7 +549,7 @@ def download_template(session: Session = Depends(get_session)):
     fields = {e: custom_fields(session, e) for e in TABLES}
     content = build_template(fields, {e: column_order(session, e) for e in TABLES})
     return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": 'attachment; filename="Siddhivinayak_Upload_Template.xlsx"'})
+                    headers={"Content-Disposition": 'attachment; filename="Pravah_Upload_Template.xlsx"'})
 
 
 @app.get("/api/uploads", dependencies=[Depends(get_current_user)])

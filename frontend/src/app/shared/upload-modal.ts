@@ -73,7 +73,7 @@ export class UploadModal {
     this.gettingTemplate.set(true);
     this.api.downloadTemplate().subscribe({
       next: (res) => {
-        saveResponse(res, 'Siddhivinayak_Upload_Template.xlsx');
+        saveResponse(res, 'Pravah_Upload_Template.xlsx');
         this.gettingTemplate.set(false);
       },
       error: (err) => {
