@@ -76,12 +76,14 @@ export class QuotationsPage {
   protected location = signal('');
   // Start from ?status=open etc. when we arrive from a dashboard link.
   protected status = signal<StatusFilter>('all');
+  protected sortDesc = signal(true);
 
   /** Every location in the list (shared by both firms), for the filter and the form. */
   protected locations = computed(() => this.workLocations().map((l) => l.name));
 
   protected filtered = computed(() => {
     const q = this.search().trim().toLowerCase();
+    const dir = this.sortDesc() ? -1 : 1;
     return this.quotes()
       .filter((x) => !this.location() || x.work_location === this.location())
       .filter(STATUS_FILTERS[this.status()])
@@ -90,7 +92,16 @@ export class QuotationsPage {
         [x.work_title, x.quote_number, x.indentor, x.po_number, x.work_type,
          ...Object.values(x.extra ?? {}).map((v) => (v === null ? null : String(v)))]
           .some((v) => v?.toLowerCase().includes(q)),
-      );
+      )
+      .sort((a, b) => {
+        const av = a.quote_number;
+        const bv = b.quote_number;
+        if (av === bv) return 0;
+        if (!av) return 1; // blanks always last
+        if (!bv) return -1;
+        // numeric-aware, so "9" comes before "10"
+        return dir * av.localeCompare(bv, undefined, { numeric: true });
+      });
   });
 
   /** Clickable summary tiles at the top of the page. */
@@ -160,6 +171,10 @@ export class QuotationsPage {
         this.loading.set(false);
       },
     });
+  }
+
+  sortByQuoteNumber() {
+    this.sortDesc.set(!this.sortDesc());
   }
 
   /** Admins open the edit form by clicking a row. */

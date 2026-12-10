@@ -89,7 +89,11 @@
           <thead>
             <tr>
               @for (c of columns(); track c.key) {
-                <th [class.right]="c.key === 'total_amount'">{{ c.label }}</th>
+                @if (c.key === 'quote_number') {
+                  <th class="cursor-pointer hover:text-ink" (click)="sortByQuoteNumber()">{{ c.label }} {{ sortDesc() ? '↓' : '↑' }}</th>
+                } @else {
+                  <th [class.right]="c.key === 'total_amount'">{{ c.label }}</th>
+                }
               }
             </tr>
           </thead>
