@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pravah: your spreadsheets, finally working for you</title>
+<meta name="description" content="Pravah is a CRM that grows out of your Excel sheets. Track quotations, purchase orders, invoices and payments across every firm you run. Try the interactive demo.">
+<meta property="og:title" content="Pravah: your spreadsheets, finally working for you">
+<meta property="og:description" content="A calm, fast CRM built from the Excel sheets you already keep. Try the interactive demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FAFAF8; --paper:#fff; --soft:#F3F2EE; --line:#E8E6E0; --line2:#DAD7CF;
+  --ink:#121211; --ink2:#5E5C56; --ink3:#8A877F;
+  --acc:#4F46E5; --acc2:#7C6CFF; --accs:#EEF0FF;
+  --ok:#17794A; --oks:#E4F5EB; --warn:#9A5B00; --warns:#FFF1D6; --bad:#B4351F; --bads:#FDE9E4; --info:#1D5FA8; --infos:#E3EFFB;
+  --sh:0 1px 2px rgba(18,18,17,.05),0 12px 32px -12px rgba(18,18,17,.14);
+  --sh2:0 2px 4px rgba(18,18,17,.04),0 30px 70px -20px rgba(40,30,120,.28);
+  --serif:'Instrument Serif',Georgia,serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Geist',system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.55;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:10px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px;position:relative}
+em.s{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.01em}
+.mono{font-family:'Geist Mono',monospace}
+
+/* ambient */
+.mesh{position:absolute;inset:0 0 auto 0;height:820px;pointer-events:none;overflow:hidden;z-index:0}
+.mesh i{position:absolute;border-radius:50%;filter:blur(90px)}
+.mesh .a{width:520px;height:420px;left:6%;top:-120px;background:#D9D6FF;opacity:.7}
+.mesh .b{width:460px;height:380px;right:4%;top:-60px;background:#FFE0CC;opacity:.65}
+.mesh .c{width:420px;height:320px;left:46%;top:200px;background:#CDEFE3;opacity:.45}
+
+/* nav */
+.nav{position:sticky;top:12px;z-index:60;padding:0 16px;margin-top:12px}
+.nav-in{max-width:960px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 8px 8px 18px;border-radius:999px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:var(--sh)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;letter-spacing:-.03em}
+.logo i{width:28px;height:28px;border-radius:9px;background:linear-gradient(140deg,var(--acc),var(--acc2));display:grid;place-items:center}
+.links{display:flex;gap:28px;font-size:14.5px;color:var(--ink2)}
+.links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 24px;border-radius:999px;font-weight:500;font-size:15.5px;border:1px solid var(--line2);background:var(--paper);color:var(--ink);cursor:pointer;min-height:46px;transition:transform .18s ease-out,box-shadow .18s,background .18s}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--sh)}
+.btn:active{transform:scale(.98)}
+.btn-d{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn-d:hover{background:#2a2926}
+.btn-a{background:linear-gradient(140deg,var(--acc),var(--acc2));color:#fff;border-color:transparent;box-shadow:0 8px 24px -8px rgba(79,70,229,.55)}
+.btn-sm{padding:9px 18px;font-size:14px;min-height:40px}
+
+/* hero */
+.hero{position:relative;z-index:1;text-align:center;padding:92px 0 0}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.7);font-size:13.5px;color:var(--ink2)}
+.pill b{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(23,121,74,.15)}
+h1{font-size:clamp(44px,7vw,92px);line-height:1;letter-spacing:-.05em;font-weight:600;margin:28px auto 0;max-width:14ch}
+h1 em.s{font-size:1.06em;color:var(--acc)}
+.sub{font-size:clamp(17px,1.9vw,21px);color:var(--ink2);max-width:600px;margin:26px auto 0}
+.cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:36px}
+.note{font-size:13px;color:var(--ink3);margin-top:16px}
+
+.stage{position:relative;margin:76px auto 0;max-width:1060px}
+.stage::before{content:"";position:absolute;inset:8% 6% -4%;background:linear-gradient(120deg,#C9C4FF,#FFD6BD);filter:blur(60px);opacity:.55;border-radius:40px}
+.fl{position:absolute;z-index:3;transition:translate .3s ease-out}
+.card-f{background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh2);padding:14px 18px;text-align:left}
+.toast{display:flex;align-items:center;gap:12px}
+.toast .ck{width:36px;height:36px;border-radius:11px;background:var(--oks);color:var(--ok);display:grid;place-items:center}
+.toast b{display:block;font-size:14.5px;font-weight:600}.toast small{color:var(--ink3);font-size:12.5px}
+.ringc{display:flex;align-items:center;gap:14px}
+.ring{width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--acc) 0 72%,var(--soft) 0);display:grid;place-items:center}
+.ring b{width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:13px;font-weight:600}
+.ringc small{display:block;color:var(--ink3);font-size:12.5px}.ringc strong{font-size:14.5px;font-weight:600}
+
+/* app window (hero preview) */
+.win{position:relative;z-index:1;background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh2);overflow:hidden;text-align:left}
+.wbar{display:flex;align-items:center;gap:7px;padding:12px 16px;border-bottom:1px solid var(--line);background:#FCFCFA}
+.wbar span{width:10px;height:10px;border-radius:50%;background:var(--line2)}
+.wbar em{margin:0 auto;font:400 12px 'Geist Mono',monospace;color:var(--ink3);font-style:normal;padding-right:40px}
+.preview{padding:26px}
+
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.c-ok{background:var(--oks);color:var(--ok)}.c-warn{background:var(--warns);color:var(--warn)}.c-bad{background:var(--bads);color:var(--bad)}.c-info{background:var(--infos);color:var(--info)}.c-n{background:var(--soft);color:var(--ink2)}
+
+/* marquee */
+.marq{margin-top:96px;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.track{display:flex;gap:44px;width:max-content;animation:slide 40s linear infinite;color:var(--ink3);font-size:17px;font-weight:500;letter-spacing:-.01em}
+.track span{white-space:nowrap;display:flex;align-items:center;gap:44px}
+.track span::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--line2)}
+@keyframes slide{to{transform:translateX(-50%)}}
+
+section{padding:130px 0 0;position:relative}
+.kick{font:500 13px 'Geist Mono',monospace;color:var(--acc);letter-spacing:.08em;text-transform:uppercase}
+h2{font-size:clamp(36px,5vw,64px);line-height:1.02;letter-spacing:-.045em;font-weight:600;margin:16px 0 0;max-width:16ch}
+h2 em.s{color:var(--acc);font-size:1.05em}
+.lead{font-size:18.5px;color:var(--ink2);max-width:540px;margin-top:18px}
+
+/* transform */
+.xf{display:grid;grid-template-columns:minmax(0,1.15fr) 90px minmax(0,1fr);align-items:center;margin-top:60px}
+.sheetbig{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);overflow:hidden}
+.sheetbig .sh{background:#EAF6EF;color:#14683F;padding:10px 16px;font-weight:600;font-size:13.5px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+.sg{display:grid;grid-template-columns:34px 1.3fr 1fr .9fr .9fr;font:400 12.5px 'Geist Mono',monospace}
+.sg span{padding:9px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg .h{background:var(--soft);color:var(--ink3);text-align:center}.sg .m{background:#FFF7DD}
+.arrow{display:grid;place-items:center}
+.arrow svg{width:56px;overflow:visible}.arrow path.d{stroke-dasharray:4 6;animation:dash 1.1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-20}}
+.cards3{display:grid;gap:12px}
+.mini{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--sh)}
+.mini small{color:var(--ink2);font-size:13.5px}.mini b{display:block;font-size:28px;font-weight:600;letter-spacing:-.04em}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-top:56px}
+.bc{background:var(--paper);border:1px solid var(--line);border-radius:26px;padding:30px;overflow:hidden;position:relative;min-width:0;transition:box-shadow .25s,transform .25s}
+.bc:hover{box-shadow:var(--sh);transform:translateY(-2px)}
+.bc .ic{width:40px;height:40px;border-radius:13px;background:var(--accs);color:var(--acc);display:grid;place-items:center;margin-bottom:20px}
+.bc h3{margin:0;font-size:24px;letter-spacing:-.035em;font-weight:600;line-height:1.12}
+.bc p{margin:10px 0 0;color:var(--ink2);font-size:15.5px;max-width:40ch}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}
+.bc.tint{background:linear-gradient(160deg,#F4F2FF,#FFF3EA)}
+.mt{margin-top:24px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;font-size:13.5px}
+.mr{display:grid;grid-template-columns:62px minmax(0,1.3fr) 60px 90px;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);align-items:center}
+.mr:last-child{border:0}.mr.h{background:#FCFCFA;color:var(--ink3);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:500}
+.mr b{font:500 12.5px 'Geist Mono',monospace}
+.kan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+.kc{background:var(--soft);border-radius:14px;padding:10px;display:grid;gap:8px;align-content:start}
+.kc h6{margin:2px 2px 2px;font:500 11.5px 'Geist',sans-serif;color:var(--ink3);letter-spacing:.05em;text-transform:uppercase}
+.kq{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.3;color:var(--ink2)}.kq b{display:block;color:var(--ink);font-size:13px;font-weight:600}
+.frm{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.av{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 14px 8px 8px;font-weight:500;font-size:14px}
+.av i{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font:600 11.5px 'Geist',sans-serif;font-style:normal}
+.xl{margin-top:22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.xl .x{width:46px;height:46px;border-radius:13px;background:#1F8A52;color:#fff;display:grid;place-items:center;font:600 13px 'Geist',sans-serif}
+
+/* demo teaser */
+.teaser{margin-top:130px;border-radius:36px;border:1px solid var(--line);padding:72px 40px;text-align:center;background:radial-gradient(ellipse 60% 80% at 20% 0,#E4E0FF,transparent 60%),radial-gradient(ellipse 60% 80% at 90% 100%,#FFE3D1,transparent 60%),var(--paper);position:relative;overflow:hidden}
+.teaser h2{margin:16px auto 0;max-width:15ch}
+.teaser p{color:var(--ink2);font-size:18.5px;max-width:520px;margin:18px auto 0}
+.checks{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:26px}
+.checks span{background:rgba(255,255,255,.8);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13.5px;color:var(--ink2)}
+
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px;margin-top:64px;position:relative}
+.flow::before{content:"";position:absolute;left:10%;right:10%;top:21px;height:1px;background:linear-gradient(90deg,transparent,var(--line2) 10%,var(--line2) 90%,transparent)}
+.fs{position:relative}
+.fs .n{width:44px;height:44px;border-radius:50%;background:var(--paper);border:1px solid var(--line2);display:grid;place-items:center;font:500 13px 'Geist Mono',monospace;color:var(--acc);position:relative;box-shadow:0 0 0 6px var(--bg)}
+.fs.last .n{background:var(--acc);color:#fff;border-color:var(--acc)}
+.fs h4{margin:18px 0 6px;font-size:19px;letter-spacing:-.025em;font-weight:600}
+.fs p{margin:0;font-size:14.5px;color:var(--ink2)}
+
+/* why */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
+.why{background:var(--paper);border:1px solid var(--line);border-radius:26px;padding:32px}
+.why .ic{width:40px;height:40px;border-radius:13px;background:var(--accs);color:var(--acc);display:grid;place-items:center}
+.why h3{margin:22px 0 0;font-size:26px;letter-spacing:-.04em;font-weight:600}
+.why p{margin:10px 0 0;color:var(--ink2);font-size:16px}
+
+/* connect */
+.connect{margin-top:130px;border-radius:36px;padding:88px 32px;text-align:center;background:radial-gradient(ellipse 70% 100% at 50% 0,#6B5CFF,transparent 70%),linear-gradient(160deg,#3B33C9,#5B4EF0);color:#fff;position:relative;overflow:hidden}
+.connect h2{color:#fff;margin:14px auto 0;max-width:15ch}
+.connect h2 em.s{color:#D9D4FF}
+.connect .kick{color:#CFC9FF}
+.connect p{color:rgba(255,255,255,.85);font-size:19px;max-width:520px;margin:18px auto 0}
+.connect .btn-w{background:#fff;color:var(--ink);border-color:#fff}
+.connect .btn-o{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.connect .btn-o:hover{background:rgba(255,255,255,.1)}
+.mailtxt{margin-top:22px;font:400 13.5px 'Geist Mono',monospace;color:rgba(255,255,255,.7)}
+footer{padding:52px 0 48px;display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;color:var(--ink3);font-size:14px}
+
+.rv{opacity:0;transform:translateY(24px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:980px){
+  .links{display:none}
+  .xf{grid-template-columns:minmax(0,1fr);gap:18px}.arrow{height:50px;transform:rotate(90deg)}
+  .bento{grid-template-columns:minmax(0,1fr)}.s2,.s3,.s4{grid-column:auto}
+  .flow{grid-template-columns:minmax(0,1fr);gap:26px}.flow::before{left:21px;right:auto;top:0;bottom:0;width:1px;height:auto}
+  .fs{display:grid;grid-template-columns:44px 1fr;gap:0 18px}.fs h4{margin:8px 0 4px}.fs .n{grid-row:span 2}
+  .three{grid-template-columns:minmax(0,1fr)}
+  .fl.hm{display:none}
+  section{padding-top:96px}
+}
+@media (max-width:560px){
+  .mr{grid-template-columns:56px minmax(0,1fr) 84px}.mr>:nth-child(3){display:none}
+  .kan{grid-template-columns:minmax(0,1fr)}
+  .teaser,.connect{padding:56px 22px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+</style>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="mesh" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i></div>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="logo" href="#top" aria-label="Pravah home"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c3-7 6-7 10 0s7 7 10 0"/></svg></i>Pravah</a>
+    <nav class="links" aria-label="Sections"><a href="#how">How it works</a><a href="#product">Product</a><a href="#flow">Quote to cash</a><a href="#connect">Connect</a></nav>
+    <button class="btn btn-d btn-sm" data-open-demo>Try live demo</button>
+  </div>
+</header>
+
+<main id="top">
+<div class="wrap">
+
+<div class="hero">
+  <div class="pill rv"><b></b>A CRM that starts from your spreadsheets</div>
+  <h1 class="rv" style="--d:.08s">Your spreadsheets, finally <em class="s">working</em> for you.</h1>
+  <p class="sub rv" style="--d:.16s">Pravah turns the Excel files you already keep into one calm workspace for quotations, orders, invoices and payments.</p>
+  <div class="cta rv" style="--d:.24s">
+    <button class="btn btn-a" data-open-demo>Try the live demo
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <a class="btn" href="#connect">Connect with me</a>
+  </div>
+  <div class="note rv" style="--d:.3s">Interactive demo with sample data. Nothing to sign in to.</div>
+
+  <div class="stage rv" id="stage" style="--d:.34s">
+    <div class="fl hm" data-depth="-22" style="left:-46px;top:-40px"><div class="card-f ringc"><div class="ring"><b>72%</b></div><div><strong>Collected</strong><small>this month</small></div></div></div>
+    <div class="fl" data-depth="18" style="right:-30px;top:-34px"><div class="card-f toast"><div class="ck"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></div><div><b>Payment received</b><small>₹48,200 · Apex Industrial</small></div></div></div>
+    <div class="win">
+      <div class="wbar"><span></span><span></span><span></span><em>pravah / dashboard</em></div>
+      <div class="preview appx" id="heroDash"></div>
+    </div>
+  </div>
+</div>
+
+<div class="marq" aria-hidden="true"><div class="track">
+  <span>Quotations</span><span>Purchase orders</span><span>Delivery challans</span><span>Invoices</span><span>Payments</span><span>Multiple firms</span><span>Excel in, Excel out</span>
+  <span>Quotations</span><span>Purchase orders</span><span>Delivery challans</span><span>Invoices</span><span>Payments</span><span>Multiple firms</span><span>Excel in, Excel out</span>
+</div></div>
+
+<section id="how">
+  <div class="rv"><div class="kick">How it works</div><h2>Drop in a sheet. Get a <em class="s">system.</em></h2>
+  <p class="lead">No migration project and no retyping. Pravah reads the columns you already use and builds everything else around them.</p></div>
+  <div class="xf">
+    <div class="sheetbig rv">
+      <div class="sh"><span>Quotation summary.xlsx</span><span>Sheet1</span></div>
+      <div class="sg">
+        <span class="h"></span><span class="h">A</span><span class="h">B</span><span class="h">C</span><span class="h">D</span>
+        <span class="h">1</span><span>Work</span><span>Quote no.</span><span>Amount</span><span>PO</span>
+        <span class="h">2</span><span>Chiller service</span><span>#211</span><span>38,500</span><span class="m">PO-882</span>
+        <span class="h">3</span><span>Panel rewiring</span><span>#212</span><span>1,12,000</span><span></span>
+        <span class="h">4</span><span>Gas refill</span><span>#213</span><span>21,750</span><span class="m">PO-886</span>
+        <span class="h">5</span><span>Pump overhaul</span><span>#214</span><span>48,200</span><span class="m">PO-890</span>
+        <span class="h">6</span><span>AMC renewal</span><span>#215</span><span>76,000</span><span></span>
+      </div>
+    </div>
+    <div class="arrow" aria-hidden="true"><svg viewBox="0 0 56 24" fill="none"><path class="d" d="M2 12h46" stroke="#4F46E5" stroke-width="2" stroke-linecap="round"/><path d="m42 5 9 7-9 7" stroke="#4F46E5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="cards3 rv" style="--d:.15s">
+      <div class="mini"><div><small>Quoted value</small><b data-count="296450" data-pre="₹">₹0</b></div><span class="chip c-info">5 quotes</span></div>
+      <div class="mini"><div><small>PO received</small><b data-count="108450" data-pre="₹">₹0</b></div><span class="chip c-ok">3 won</span></div>
+      <div class="mini"><div><small>Awaiting PO</small><b data-count="188000" data-pre="₹">₹0</b></div><span class="chip c-warn">2 open</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="product">
+  <div class="rv"><div class="kick">Product</div><h2>Everything you chase, <em class="s">in one view.</em></h2></div>
+  <div class="bento">
+    <article class="bc s4 tint rv">
+      <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></svg></div>
+      <h3>Orders from PO to payment</h3>
+      <p>Every purchase order with its challan, invoice and payment status. Search, filter and sort in a click.</p>
+      <div class="mt">
+        <div class="mr h"><span>Date</span><span>Customer</span><span>PO</span><span>Status</span></div>
+        <div class="mr"><span>9 Dec</span><span>Apex Industrial</span><b>4601</b><span><span class="chip c-bad">Unpaid</span></span></div>
+        <div class="mr"><span>7 Dec</span><span>Meridian Foods</span><b>4588</b><span><span class="chip c-ok">Paid</span></span></div>
+        <div class="mr"><span>4 Dec</span><span>Kestrel Textiles</span><b>4570</b><span><span class="chip c-n">To bill</span></span></div>
+      </div>
+    </article>
+    <article class="bc s2 rv" style="--d:.08s">
+      <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l7-4v17M10 21V11l11-3v13"/></svg></div>
+      <h3>Many firms, one login</h3>
+      <p>Each business keeps its own books.</p>
+      <div class="frm"><div class="av"><i style="background:var(--infos);color:var(--info)">NE</i>Northline</div><div class="av"><i style="background:#FDE7F1;color:#A3306B">AS</i>Aster</div></div>
+    </article>
+    <article class="bc s3 rv">
+      <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5"/></svg></div>
+      <h3>Quotes that become orders</h3>
+      <p>See what is waiting, won or done.</p>
+      <div class="kan">
+        <div class="kc"><h6>Awaiting</h6><div class="kq"><b>#215</b>AMC renewal</div><div class="kq"><b>#212</b>Rewiring</div></div>
+        <div class="kc"><h6>PO in</h6><div class="kq"><b>#214</b>Pump overhaul</div></div>
+        <div class="kc"><h6>Done</h6><div class="kq"><b>#209</b>Gas refill</div></div>
+      </div>
+    </article>
+    <article class="bc s3 rv" style="--d:.08s">
+      <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></div>
+      <h3>Your data stays yours</h3>
+      <p>Export to Excel any time, whole or filtered. Restore from a single backup file.</p>
+      <div class="xl"><div class="x">XLS</div><span class="chip c-ok">Filtered rows</span><span class="chip c-info">Full backup</span></div>
+    </article>
+  </div>
+</section>
+
+<div class="teaser rv" id="demo-teaser">
+  <div class="kick">Interactive demo</div>
+  <h2>Don't take our word for it. <em class="s">Click around.</em></h2>
+  <p>A working copy of Pravah with sample data. Switch firms, filter orders, sort quotes and open any row.</p>
+  <div class="checks"><span>Dashboard</span><span>Orders</span><span>Quotations</span><span>Firms</span><span>Read-only and safe</span></div>
+  <div class="cta"><button class="btn btn-a" data-open-demo>Open the live demo</button></div>
+</div>
+
+<section id="flow">
+  <div class="rv"><div class="kick">Quote to cash</div><h2>From "hello" to <em class="s">paid.</em></h2>
+  <p class="lead">Every job carries its own status, so nobody has to ask where it stands.</p></div>
+  <div class="flow">
+    <div class="fs rv"><div class="n">01</div><h4>Quote sent</h4><p>Logged against the customer and site.</p></div>
+    <div class="fs rv" style="--d:.07s"><div class="n">02</div><h4>PO received</h4><p>Linked to its quote, automatically.</p></div>
+    <div class="fs rv" style="--d:.14s"><div class="n">03</div><h4>Work done</h4><p>Challan tracked, completion marked.</p></div>
+    <div class="fs rv" style="--d:.21s"><div class="n">04</div><h4>Invoiced</h4><p>Billed with the right numbers.</p></div>
+    <div class="fs last rv" style="--d:.28s"><div class="n">05</div><h4>Paid</h4><p>Cash in the bank. Closed out.</p></div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="rv"><div class="kick">Why Pravah</div><h2>Made for how you <em class="s">already work.</em></h2></div>
+  <div class="three">
+    <div class="why rv"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg></div><h3>Start from Excel</h3><p>Upload today's sheets and see a live workspace in minutes. Nothing to retype.</p></div>
+    <div class="why rv" style="--d:.08s"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></div><h3>Never locked in</h3><p>Everything exports back to a spreadsheet. Your data travels with you.</p></div>
+    <div class="why rv" style="--d:.16s"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg></div><h3>Built for teams</h3><p>Admins edit and upload. Everyone else gets a clear, read-only view.</p></div>
+  </div>
+</section>
+
+<div class="connect rv" id="connect">
+  <div class="kick">Connect</div>
+  <h2>Want Pravah for <em class="s">your business?</em></h2>
+  <p>Try the demo, or get in touch and I will walk you through it using your own sheets.</p>
+  <div class="cta">
+    <button class="btn btn-w" data-open-demo>Try the live demo</button>
+    <a class="btn btn-o" href="mailto:nilesh.pataskar@globatechgroup.com?subject=Pravah%20enquiry">Connect with me</a>
+  </div>
+  <div class="mailtxt">nilesh.pataskar@globatechgroup.com</div>
+</div>
+
+<footer><span class="logo"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c3-7 6-7 10 0s7 7 10 0"/></svg></i>Pravah</span>
+  <a href="https://siddhivinayak-crm.vercel.app/users" target="_blank" rel="noopener" style="color:var(--acc);font-weight:500">Open the live application &rarr;</a>
+  <span>Names and figures in the demo are sample data.</span></footer>
+</div>
+</main>
+
+<!-- DEMO -->
+<div class="demo" id="demo" role="dialog" aria-modal="true" aria-label="Pravah live demo" aria-hidden="true">
+  <div class="dwin">
+    <div class="dtop">
+      <div class="l"><span class="tag">Live demo</span><span class="tx">Sample data. Read-only, nothing here is real.</span></div>
+      <div class="r"><button class="cn" id="demoConnect">Connect with me</button><button class="cl" id="demoClose" aria-label="Close demo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    </div>
+    <div class="appx" id="demoApp"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* ---------- page effects ---------- */
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmt(n,pre){return (pre||'')+Math.round(n).toLocaleString('en-IN')}
+  function count(el){
+    var to=+el.dataset.count,pre=el.dataset.pre||'';
+    if(reduce){el.textContent=fmt(to,pre);return}
+    var t0=performance.now(),d=1300;
+    (function st(t){var p=Math.min(1,(t-t0)/d),e=1-Math.pow(1-p,3);el.textContent=fmt(to*e,pre);if(p<1)requestAnimationFrame(st)})(t0);
+  }
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){
+    if(!e.isIntersecting)return;
+    e.target.classList.add('in');
+    e.target.querySelectorAll('[data-count]').forEach(count);
+    io.unobserve(e.target);
+  })},{threshold:.15});
+  document.querySelectorAll('.rv').forEach(function(el){io.observe(el)});
+
+  var st=document.getElementById('stage');
+  if(!reduce&&matchMedia('(hover:hover)').matches){
+    var fl=st.querySelectorAll('.fl');
+    st.addEventListener('pointermove',function(e){
+      var r=st.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+      fl.forEach(function(el){var d=+el.dataset.depth||0;el.style.translate=(x*d)+'px '+(y*d)+'px'});
+    });
+    st.addEventListener('pointerleave',function(){fl.forEach(function(el){el.style.translate='0 0'})});
+  }
+})();
+</script>
+<script src="app.js"></script>
+</body>
+</html>
